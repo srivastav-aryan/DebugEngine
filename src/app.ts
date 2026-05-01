@@ -1,10 +1,17 @@
 import express from 'express';
+import pinoHttp from 'pino-http';
+import logger from './utils/logger';
 import productRoutes from './routes/product.routes';
 import orderRoutes from './routes/order.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
+
+// ─── HTTP Request Logging ───────────────────────────────────────────────────
+// This automatically logs every incoming request and outgoing response.
+// It also attaches the logger to req.log with a unique request ID.
+app.use(pinoHttp({ logger }));
 
 // ─── Body parser ────────────────────────────────────────────────────────────
 app.use(express.json());

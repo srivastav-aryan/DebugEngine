@@ -7,12 +7,17 @@ import { Request, Response, NextFunction } from 'express';
  */
 export function errorHandler(
   err: Error,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void {
-  console.error(`[error] ${err.message}`);
-  console.error(err.stack);
+  // Use the request-scoped logger provided by pino-http so this error
+  // is automatically tagged with the unique request ID.
+  if (req.log) {
+    req.log.error({ err }, err.message || 'Unhandled Exception');
+  } else {
+    console.error(err);
+  }
 
   res.status(500).json({
     error: err.message || 'Internal Server Error',

@@ -1,0 +1,46 @@
+# ─── .dockerignore ────────────────────────────────────────────────────────────
+# This file works exactly like .gitignore, but for Docker.
+#
+# WHY THIS EXISTS:
+# When you run `docker build`, Docker sends a "build context" (a tarball of
+# your project directory) to the Docker daemon. Without this file, it would
+# send EVERYTHING — including node_modules (200MB+), .git history, dist/
+# artifacts, env secrets, etc. This makes builds painfully slow and bloats
+# your final image.
+#
+# RULE: If a file isn't needed inside the container, exclude it here.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Dependencies — we npm ci inside the container, so the host's node_modules
+# would just waste bandwidth and cause cross-platform issues (native bindings
+# compiled on your Ubuntu host won't work on Alpine Linux inside the container)
+node_modules
+
+# Build output — we compile TypeScript inside the container, so host-compiled
+# dist/ is irrelevant
+dist
+
+# Version control — the container doesn't need your commit history
+.git
+.gitignore
+
+# Environment files — NEVER bake secrets into an image. They get passed in
+# at runtime via docker-compose.yml or `docker run -e` / `--env-file`
+.env
+.env.*
+
+# Editor and OS junk
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+
+# Docker files themselves — no recursion needed
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Documentation
+*.md
+LICENSE

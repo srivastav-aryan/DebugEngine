@@ -4,6 +4,7 @@ import { Product } from '../models/product.model';
 import { reserveStock } from '../services/inventory.service';
 import { sendOrderConfirmation } from '../services/notification.service';
 import { IOrder, CreateOrderLineItem, OrderStatus } from '../types/index';
+import logger from '../utils/logger';
 
 /**
  * Creates a new order within a MongoDB transaction.
@@ -87,7 +88,7 @@ export async function createOrder(
 
     // Step 5: commit the transaction — all changes become permanent
     await session.commitTransaction();
-    console.log(`[order] Created order ${order._id} for user ${userId}`);
+    logger.info({ orderId: order._id, userId }, 'Created order');
 
     return order;
   } catch (error) {
@@ -161,7 +162,7 @@ export async function processOrder(orderId: string): Promise<IOrder> {
     { new: true }
   );
 
-  console.log(`[order] Processed and fulfilled order ${orderId}`);
+  logger.info({ orderId }, 'Processed and fulfilled order');
   return fulfilledOrder!;
 }
 

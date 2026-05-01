@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Product } from '../models/product.model';
 import { InventoryReservation } from '../models/reservation.model';
 import { IInventoryReservation } from '../types/index';
+import logger from '../utils/logger';
 
 /**
  * Reserves stock for a product within an existing transaction session.
@@ -78,6 +79,6 @@ export async function releaseExpiredReservations(): Promise<number> {
     releasedCount++;
   }
 
-  console.log(`[inventory] Released ${releasedCount} expired reservations`);
+  logger.info({ releasedCount }, 'Released expired reservations');
   return releasedCount;
 }
