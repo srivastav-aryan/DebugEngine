@@ -5,7 +5,7 @@ import {
   getHourlySales,
 } from '../services/analytics.service';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/analytics/category-summary — revenue by category (expensive aggregation)
 router.get('/category-summary', async (_req: Request, res: Response, next: NextFunction) => {

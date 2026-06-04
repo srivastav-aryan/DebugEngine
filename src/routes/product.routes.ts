@@ -7,7 +7,7 @@ import {
 } from '../services/product.service';
 import { UpdateStockBody } from '../types/index';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/products — returns ALL products with reservation counts (N+1)
 router.get('/', async (_req: Request, res: Response, next: NextFunction) => {

@@ -6,7 +6,7 @@ import orderRoutes from './routes/order.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import { errorHandler } from './middleware/errorHandler';
 
-const app = express();
+const app: express.Application = express();
 
 // ─── HTTP Request Logging ───────────────────────────────────────────────────
 // This automatically logs every incoming request and outgoing response.

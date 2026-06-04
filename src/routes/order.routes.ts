@@ -7,7 +7,7 @@ import {
 } from '../services/order.service';
 import { CreateOrderBody } from '../types/index';
 
-const router = Router();
+const router: Router = Router();
 
 // POST /api/orders — create a new order (transactional)
 router.post('/', async (req: Request, res: Response, next: NextFunction) => {
@@ -17,6 +17,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       res.status(400).json({ error: '"userId" and "lineItems" array are required' });
       return;
     }
+
     const order = await createOrder(userId, lineItems);
     res.status(201).json({ data: order });
   } catch (error) {

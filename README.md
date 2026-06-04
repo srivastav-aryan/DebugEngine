@@ -23,7 +23,7 @@ To ensure a completely identical development environment regardless of your oper
 ### Prerequisites
 - [Docker Engine](https://docs.docker.com/engine/install/) & Docker Compose
 - Node.js (v22+)
-- npm
+- pnpm
 
 ### 1. Start the Infrastructure (MongoDB)
 Instead of installing MongoDB natively, we spin it up using Docker Compose. This ensures data persistence via volumes and sets up the internal Docker network.
@@ -45,8 +45,8 @@ cp .env.example .env
 Run the Express application locally. Thanks to `pino-pretty`, your local development logs will be beautifully formatted, while remaining production-ready JSON under the hood.
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 The server will start on `http://localhost:3000`.
@@ -56,7 +56,7 @@ You can hit the health check at `http://localhost:3000/health`.
 
 ## 🐳 Docker Production Build
 
-While we use `npm run dev` for local development, the project will include a production-grade, multi-stage `Dockerfile` later. 
+While we use `pnpm run dev` for local development, the project will include a production-grade, multi-stage `Dockerfile` later. 
 
 To test building and running the actual production image:
 ```bash
