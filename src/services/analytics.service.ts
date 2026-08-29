@@ -1,4 +1,5 @@
 import { Order } from '../models/order.model';
+import logger from '../utils/logger';
 
 /**
  * Aggregates order revenue by product category using a multi-stage pipeline.
@@ -20,6 +21,9 @@ export async function getOrderSummaryByCategory(): Promise<
   }>
 > {
   // NOTE: expensive aggregation - no indexes optimized for this pipeline, will cause DB strain at volume
+  const t0 = performance.now();
+  logger.info({startTime: t0}, "Category summary pipeline started")
+
   const results = await Order.aggregate([
     // Unwind lineItems so each becomes its own document
     { $unwind: '$lineItems' },
@@ -61,6 +65,7 @@ export async function getOrderSummaryByCategory(): Promise<
     },
   ]);
 
+  logger.info({completeTime: performance.now() - t0}, "The aggregation pipeline is done")
   return results;
 }
 

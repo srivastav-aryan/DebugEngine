@@ -9,7 +9,7 @@ import { errorHandler } from './middleware/errorHandler';
 const app: express.Application = express();
 
 // ─── HTTP Request Logging ───────────────────────────────────────────────────
-// This automatically logs every incoming request and outgoing response.
+// / This automatically logs every incoming request and outgoing response.
 // It also attaches the logger to req.log with a unique request ID.
 app.use(pinoHttp({ logger }));
 
