@@ -1,3 +1,4 @@
+import { getRedisClient } from '../config/redis';
 import { Order } from '../models/order.model';
 import logger from '../utils/logger';
 
@@ -22,7 +23,16 @@ export async function getOrderSummaryByCategory(): Promise<
 > {
   // NOTE: expensive aggregation - no indexes optimized for this pipeline, will cause DB strain at volume
   const t0 = performance.now();
-  logger.info({startTime: t0}, "Category summary pipeline started")
+  logger.info({ startTime: t0 }, 'Category summary pipeline started');
+
+  const cache = getRedisClient();
+
+  const data: string | null = await cache.get('analytics:category-summary');
+
+  if (data) {
+    logger.info({ source: 'cache' }, 'retunred data from cache');
+    return JSON.parse(data);
+  }
 
   const results = await Order.aggregate([
     // Unwind lineItems so each becomes its own document
@@ -65,7 +75,14 @@ export async function getOrderSummaryByCategory(): Promise<
     },
   ]);
 
-  logger.info({completeTime: performance.now() - t0}, "The aggregation pipeline is done")
+  await cache.set('analytics:category-summary', JSON.stringify(results), {
+    EX: 40,
+  });
+
+  logger.info(
+    { completeTime: performance.now() - t0 },
+    'The aggregation pipeline is done'
+  );
   return results;
 }
 
@@ -75,9 +92,7 @@ export async function getOrderSummaryByCategory(): Promise<
  * NOTE: another unoptimized aggregation. Unwinds all line items across 100k orders,
  * groups by productId, then looks up product names. No covering index exists.
  */
-export async function getTopProductsByRevenue(
-  limit: number
-): Promise<
+export async function getTopProductsByRevenue(limit: number): Promise<
   Array<{
     productId: string;
     productName: string;
@@ -131,9 +146,7 @@ export async function getTopProductsByRevenue(
  * index. The $match on createdAt doesn't have an optimal index, and the $group
  * by hour requires computing date parts for every document.
  */
-export async function getHourlySales(
-  hoursBack: number
-): Promise<
+export async function getHourlySales(hoursBack: number): Promise<
   Array<{
     hour: string;
     orderCount: number;
