@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { Order } from '../models/order.model';
 import { Product } from '../models/product.model';
 import { reserveStock } from '../services/inventory.service';
-import { sendOrderConfirmation } from '../services/notification.service';
+import { emailQueue } from '../queues/emailNoti.queue';
 import { IOrder, CreateOrderLineItem, OrderStatus } from '../types/index';
 import logger from '../utils/logger';
 
@@ -112,7 +112,10 @@ export async function createOrder(
  * - the total response time = sum of all steps
  * This makes the endpoint slow under any real load.
  */
-export async function processOrder(orderId: string): Promise<IOrder> {
+export async function processOrder(
+  orderId: string,
+  correlationID?: string
+): Promise<IOrder> {
   // Step 1: set status to processing
   const order = await Order.findByIdAndUpdate(
     orderId,
@@ -132,13 +135,20 @@ export async function processOrder(orderId: string): Promise<IOrder> {
     throw new Error(`Order not found: ${orderId}`);
   }
 
-  // NOTE: all steps are sequential and synchronous - this is intentional for latency simulation
-
-  // Step 2: send order confirmation (simulates 200-600ms external API latency)
-  await sendOrderConfirmation(
-    (order._id as mongoose.Types.ObjectId).toString(),
-    order.userId.toString()
+  // Step 2: send order confirmation in background via BullMQ (non-blocking)
+  await emailQueue.add(
+    'send-order-confirmation',
+    {
+      orderId: (order._id as mongoose.Types.ObjectId).toString(),
+      userId: order.userId.toString(),
+      correlationID: correlationID || 'unknown',
+    },
+    {
+      jobId: `order-confirmation-${order._id}`,
+    }
   );
+
+  logger.info({ orderId, correlationID }, 'Enqueued order confirmation to BullMQ');
 
   // Step 3: update stock for each line item — done one by one, not batched
   for (const item of order.lineItems) {

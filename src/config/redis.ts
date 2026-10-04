@@ -7,7 +7,7 @@ let redisClient: RedisClientType;
 export const initRedis = async (): Promise<void> => {
   try {
     redisClient = createClient({
-      url: process.env.REDIS_URI,
+      url: process.env.REDIS_URI || process.env.REDIS_URL || 'redis://localhost:6379',
     });
 
     redisClient.on('connect', () => logger.info('redis client connected'));

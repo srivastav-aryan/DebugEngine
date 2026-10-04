@@ -6,20 +6,47 @@ services:
       - "27017:27017"
     volumes:
       - mongo-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      start_period: 15s
-      retries: 5
-    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
     container_name: engineroom-redis
     ports:
       - "6379:6379"
-    restart: unless-stopped
+
+  # ─── Express API (Containerized) ──────────────────────────────────
+  api:
+    build: .
+    container_name: engineroom-api
+    command: npm run dev
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - MONGODB_URI=mongodb://mongo:27017/engineroom
+      - REDIS_URL=redis://redis:6379
+      - REDIS_URI=redis://redis:6379
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - mongo
+      - redis
+
+  # ─── Worker (Containerized) ───────────────────────────────────────
+  notification-worker:
+    build: .
+    container_name: engineroom-worker
+    command: npm run worker
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017/engineroom
+      - REDIS_URL=redis://redis:6379
+      - REDIS_URI=redis://redis:6379
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - mongo
+      - redis
 
 volumes:
   mongo-data:

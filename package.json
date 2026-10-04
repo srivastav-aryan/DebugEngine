@@ -5,14 +5,17 @@
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
-    "dev": "ts-node src/server.ts",
+    "dev": "node --watch -r ts-node/register src/server.ts",
+    "worker": "node --watch -r ts-node/register src/workers/emailNoti.worker.ts",
     "seed": "ts-node seed/seed.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "bullmq": "^6.3.11",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "ioredis": "^6.0.0",
     "mongoose": "^8.12.1",
     "pino": "^10.3.1",
     "pino-http": "^11.0.0",
