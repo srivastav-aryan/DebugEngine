@@ -6,12 +6,50 @@ import orderRoutes from './routes/order.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import { errorHandler } from './middleware/errorHandler';
 
+import { randomUUID } from 'node:crypto';
+import { requestContext } from './utils/context';
+
 const app: express.Application = express();
 
+// ─── Distributed Tracing Context Middleware ────────────────────────────────
+// Extracts existing incoming correlation ID or generates a standard UUID v4.
+// Propagates it through AsyncLocalStorage and echoes it in the response headers.
+app.use((req, res, next) => {
+  const correlationId =
+    (req.headers['x-correlation-id'] as string) ||
+    (req.headers['x-request-id'] as string) ||
+    randomUUID();
+
+  res.setHeader('x-correlation-id', correlationId);
+
+  requestContext.run({ correlationId }, () => {
+    next();
+  });
+});
+
 // ─── HTTP Request Logging ───────────────────────────────────────────────────
-// / This automatically logs every incoming request and outgoing response.
-// It also attaches the logger to req.log with a unique request ID.
-app.use(pinoHttp({ logger }));
+app.use(
+  pinoHttp({
+    logger,
+    genReqId: (req) =>
+      (req.headers['x-correlation-id'] as string) ||
+      (req.headers['x-request-id'] as string) ||
+      randomUUID(),
+    // Filter out health checks to prevent log spam in production
+    autoLogging: {
+      ignore: (req) => req.url === '/health',
+    },
+    customLogLevel: (_req, res, err) => {
+      if (res.statusCode >= 500 || err) return 'error';
+      if (res.statusCode >= 400) return 'warn';
+      return 'info';
+    },
+    customSuccessMessage: (req, res) =>
+      `${req.method} ${req.url} completed with ${res.statusCode}`,
+    customErrorMessage: (req, res) =>
+      `${req.method} ${req.url} failed with ${res.statusCode}`,
+  })
+);
 
 // ─── Body parser ────────────────────────────────────────────────────────────
 app.use(express.json());

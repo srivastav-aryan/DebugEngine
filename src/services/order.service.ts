@@ -5,6 +5,7 @@ import { reserveStock } from '../services/inventory.service';
 import { emailQueue } from '../queues/emailNoti.queue';
 import { IOrder, CreateOrderLineItem, OrderStatus } from '../types/index';
 import logger from '../utils/logger';
+import { getCorrelationId } from '../utils/context';
 
 /**
  * Creates a new order within a MongoDB transaction.
@@ -141,14 +142,14 @@ export async function processOrder(
     {
       orderId: (order._id as mongoose.Types.ObjectId).toString(),
       userId: order.userId.toString(),
-      correlationID: correlationID || 'unknown',
+      correlationID: correlationID || getCorrelationId() || 'unknown',
     },
     {
       jobId: `order-confirmation-${order._id}`,
     }
   );
 
-  logger.info({ orderId, correlationID }, 'Enqueued order confirmation to BullMQ');
+  logger.info({ orderId }, 'Enqueued order confirmation to BullMQ');
 
   // Step 3: update stock for each line item — done one by one, not batched
   for (const item of order.lineItems) {

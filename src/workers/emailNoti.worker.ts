@@ -7,27 +7,28 @@ const redisUrl = new URL(
   process.env.REDIS_URL || process.env.REDIS_URI || 'redis://localhost:6379'
 );
 
+import { requestContext } from '../utils/context';
+
 const startWorker = async (): Promise<void> => {
   const worker = new Worker<emailJobQueueData>(
     EMAIL_QUEUE_NAME,
     async (job: Job<emailJobQueueData>) => {
       const { correlationID, orderId, userId } = job.data;
 
-      const jobLogger = logger.child({
-        correlationID,
-        jobId: job.id,
-        service: 'email notification',
+      await requestContext.run({ correlationId: correlationID }, async () => {
+        const jobLogger = logger.child({
+          jobId: job.id,
+          service: 'email-notification-worker',
+        });
+
+        jobLogger.info({ orderId, userId }, 'Worker picked up order notification job');
+
+        const startTime = performance.now();
+        await sendOrderConfirmation(orderId, userId);
+        const durationMs = Math.round(performance.now() - startTime);
+
+        jobLogger.info({ durationMs, orderId }, 'Order confirmation sent successfully');
       });
-
-      jobLogger.info(`starting email noti job for reqId: ${correlationID}`);
-      jobLogger.info('Worker picked up order notification job');
-
-      const startTime = performance.now();
-
-      await sendOrderConfirmation(orderId, userId);
-
-      const durationMs = Math.round(performance.now() - startTime);
-      jobLogger.info({ durationMs }, 'Order confirmation sent successfully');
     },
     {
       connection: {

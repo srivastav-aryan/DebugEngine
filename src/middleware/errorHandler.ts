@@ -1,25 +1,33 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction, ErrorRequestHandler } from 'express';
+import logger from '../utils/logger';
 
-/**
- * Global Express error handler.
- * Catches all errors thrown or passed via next(error) in route handlers.
- * Returns a consistent JSON error response.
- */
-export function errorHandler(
-  err: Error,
+export const errorHandler: ErrorRequestHandler = (
+  err: any,
   req: Request,
   res: Response,
-  _next: NextFunction
-): void {
-  // Use the request-scoped logger provided by pino-http so this error
-  // is automatically tagged with the unique request ID.
-  if (req.log) {
-    req.log.error({ err }, err.message || 'Unhandled Exception');
-  } else {
-    console.error(err);
+  next: NextFunction
+): void => {
+  if (res.headersSent) {
+    return next(err);
   }
 
-  res.status(500).json({
+  const statusCode = err.statusCode || err.status || 500;
+  const correlationId = res.getHeader('x-correlation-id') as string | undefined;
+
+  const logTarget = req.log || logger;
+  logTarget.error(
+    {
+      err,
+      statusCode,
+      method: req.method,
+      url: req.originalUrl || req.url,
+      correlationId,
+    },
+    err.message || 'Unhandled Exception'
+  );
+
+  res.status(statusCode).json({
     error: err.message || 'Internal Server Error',
+    correlationId,
   });
 }

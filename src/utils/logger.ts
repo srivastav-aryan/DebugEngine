@@ -18,9 +18,33 @@ const transport = env === 'development'
     }
   : undefined;
 
+import { requestContext } from './context';
+
 // Create the centralized logger instance
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
+  base: {
+    service: process.env.SERVICE_NAME || 'engineroom',
+    environment: env,
+  },
+  // Automatically inject correlationId into EVERY log produced anywhere in the app
+  mixin() {
+    const store = requestContext.getStore();
+    return store?.correlationId ? { correlationId: store.correlationId } : {};
+  },
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'password',
+      'creditCard',
+      'secret',
+    ],
+    censor: '[REDACTED]',
+  },
+  serializers: {
+    err: pino.stdSerializers.err,
+  },
   // In production, setting transport to undefined means Pino writes raw JSON directly to stdout
   transport,
 });
