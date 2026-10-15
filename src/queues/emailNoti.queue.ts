@@ -6,7 +6,7 @@ export const EMAIL_QUEUE_NAME = 'emailQueue';
 export interface emailJobQueueData {
   orderId: string;
   userId: string;
-  correlationID: string;
+  correlationId: string;
 }
 
 const redisUrl = new URL(

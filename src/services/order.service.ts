@@ -114,8 +114,7 @@ export async function createOrder(
  * This makes the endpoint slow under any real load.
  */
 export async function processOrder(
-  orderId: string,
-  correlationID?: string
+  orderId: string
 ): Promise<IOrder> {
   // Step 1: set status to processing
   const order = await Order.findByIdAndUpdate(
@@ -142,7 +141,7 @@ export async function processOrder(
     {
       orderId: (order._id as mongoose.Types.ObjectId).toString(),
       userId: order.userId.toString(),
-      correlationID: correlationID || getCorrelationId() || 'unknown',
+      correlationId: getCorrelationId() || 'unknown',
     },
     {
       jobId: `order-confirmation-${order._id}`,

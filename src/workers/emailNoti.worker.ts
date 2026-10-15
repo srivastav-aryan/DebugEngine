@@ -13,9 +13,9 @@ const startWorker = async (): Promise<void> => {
   const worker = new Worker<emailJobQueueData>(
     EMAIL_QUEUE_NAME,
     async (job: Job<emailJobQueueData>) => {
-      const { correlationID, orderId, userId } = job.data;
+      const { correlationId, orderId, userId } = job.data;
 
-      await requestContext.run({ correlationId: correlationID }, async () => {
+      await requestContext.run({ correlationId }, async () => {
         const jobLogger = logger.child({
           jobId: job.id,
           service: 'email-notification-worker',
@@ -43,14 +43,14 @@ const startWorker = async (): Promise<void> => {
 
   worker.on('completed', (job: Job) => {
     logger.info(
-      { jobId: job.id, correlationID: job.data?.correlationID },
+      { jobId: job.id, correlationId: job.data?.correlationId },
       'Job completed'
     );
   });
 
   worker.on('failed', (job: Job | undefined, err: Error) => {
     logger.error(
-      { jobId: job?.id, correlationID: job?.data?.correlationID, err },
+      { jobId: job?.id, correlationId: job?.data?.correlationId, err },
       'Job failed after attempts'
     );
   });

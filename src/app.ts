@@ -11,15 +11,15 @@ import { requestContext } from './utils/context';
 
 const app: express.Application = express();
 
-// ─── Distributed Tracing Context Middleware ────────────────────────────────
-// Extracts existing incoming correlation ID or generates a standard UUID v4.
-// Propagates it through AsyncLocalStorage and echoes it in the response headers.
+// ─── Request Context Middleware ────────────────────────────────────────────
+// Create one ID for the request and reuse it in logs, responses, and jobs.
 app.use((req, res, next) => {
   const correlationId =
-    (req.headers['x-correlation-id'] as string) ||
-    (req.headers['x-request-id'] as string) ||
+    req.get('x-correlation-id') ||
+    req.get('x-request-id') ||
     randomUUID();
 
+  req.id = correlationId;
   res.setHeader('x-correlation-id', correlationId);
 
   requestContext.run({ correlationId }, () => {
@@ -27,14 +27,11 @@ app.use((req, res, next) => {
   });
 });
 
-// ─── HTTP Request Logging ───────────────────────────────────────────────────
+// ─── HTTP Request Logging (automatic logged once the req ends)───────────────────────────────────────────────────
 app.use(
   pinoHttp({
     logger,
-    genReqId: (req) =>
-      (req.headers['x-correlation-id'] as string) ||
-      (req.headers['x-request-id'] as string) ||
-      randomUUID(),
+    genReqId: (req) => req.id,
     // Filter out health checks to prevent log spam in production
     autoLogging: {
       ignore: (req) => req.url === '/health',

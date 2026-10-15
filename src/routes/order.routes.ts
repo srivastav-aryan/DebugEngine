@@ -28,11 +28,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
 // POST /api/orders/:id/process — process an order through fulfillment pipeline
 router.post('/:id/process', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const correlationID =
-      (req.id as string) ||
-      (req.headers['x-correlation-id'] as string) ||
-      `req-${Date.now()}`;
-    const order = await processOrder(req.params.id, correlationID);
+    const order = await processOrder(req.params.id);
     res.json({ data: order });
   } catch (error) {
     next(error);
