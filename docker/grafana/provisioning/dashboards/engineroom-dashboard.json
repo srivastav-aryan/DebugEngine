@@ -13,19 +13,19 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
       "id": 100,
-      "title": "🚦 System Health & Traffic",
+      "title": "⚡ OpenTelemetry & Prometheus Metrics (Real Time-Series)",
       "type": "row"
     },
     {
-      "title": "API Request Rate (req/s)",
+      "title": "API Request Rate (PromQL: http_server_request_duration_seconds_count)",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 8, "x": 0, "y": 1 },
-      "id": 1,
-      "datasource": { "type": "loki", "uid": "Loki" },
+      "id": 10,
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "targets": [
         {
-          "expr": "sum(rate({container=\"engineroom-api\"}[1m]))",
-          "legendFormat": "Total API Traffic"
+          "expr": "sum(rate(http_server_request_duration_seconds_count[1m]))",
+          "legendFormat": "OTel Request Rate (req/s)"
         }
       ],
       "fieldConfig": {
@@ -33,7 +33,7 @@
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "smooth",
-            "fillOpacity": 20
+            "fillOpacity": 25
           },
           "color": { "mode": "palette-classic" },
           "unit": "reqps"
@@ -41,37 +41,73 @@
       }
     },
     {
-      "title": "Error Spikes (Logs with Level >= Error)",
+      "title": "Node.js Heap Memory Used (PromQL)",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 8, "x": 8, "y": 1 },
-      "id": 2,
-      "datasource": { "type": "loki", "uid": "Loki" },
+      "id": 11,
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "targets": [
         {
-          "expr": "sum(rate({container=~\"engineroom-.*\"} | json | level >= 50 [1m]))",
-          "legendFormat": "Errors/sec"
+          "expr": "v8js_memory_heap_used_bytes",
+          "legendFormat": "Heap Used"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 15
           },
-          "color": { "fixedColor": "red", "mode": "fixed" }
+          "color": { "fixedColor": "purple", "mode": "fixed" },
+          "unit": "bytes"
         }
       }
     },
     {
-      "title": "Slow Requests (> 1000ms)",
+      "title": "Node.js Event Loop Lag p99 (PromQL)",
       "type": "stat",
       "gridPos": { "h": 7, "w": 8, "x": 16, "y": 1 },
+      "id": 12,
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "nodejs_eventloop_delay_p99_seconds",
+          "legendFormat": "p99 Event Loop Lag"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.05 },
+              { "color": "red", "value": 0.2 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 },
+      "id": 101,
+      "title": "🪵 Loki Logs (LogQL)",
+      "type": "row"
+    },
+    {
+      "title": "Slow Requests > 1000ms (LogQL)",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 9 },
       "id": 3,
       "datasource": { "type": "loki", "uid": "Loki" },
       "targets": [
         {
           "expr": "sum(count_over_time({container=\"engineroom-api\"} | json | responseTime > 1000 [5m]))",
-          "legendFormat": "Slow Requests (Last 5m)"
+          "legendFormat": "Slow Requests (>1s)"
         }
       ],
       "fieldConfig": {
@@ -89,16 +125,9 @@
       }
     },
     {
-      "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 },
-      "id": 101,
-      "title": "🚨 Real-Time Error Stream",
-      "type": "row"
-    },
-    {
-      "title": "Errors & Warnings across API & Workers",
+      "title": "Real-Time Errors & Warnings (LogQL)",
       "type": "logs",
-      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 9 },
+      "gridPos": { "h": 12, "w": 16, "x": 8, "y": 9 },
       "id": 4,
       "datasource": { "type": "loki", "uid": "Loki" },
       "targets": [
@@ -116,7 +145,7 @@
   ],
   "refresh": "5s",
   "schemaVersion": 39,
-  "tags": ["engineroom", "observability"],
+  "tags": ["engineroom", "observability", "prometheus", "loki", "otel"],
   "time": {
     "from": "now-15m",
     "to": "now"
@@ -127,5 +156,5 @@
   "timezone": "browser",
   "title": "EngineRoom Overview",
   "uid": "engineroom-overview",
-  "version": 1
+  "version": 2
 }

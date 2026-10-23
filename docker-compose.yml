@@ -26,12 +26,15 @@ services:
       - MONGODB_URI=mongodb://mongo:27017/engineroom
       - REDIS_URL=redis://redis:6379
       - REDIS_URI=redis://redis:6379
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://alloy:4318/v1/metrics
+      - SERVICE_NAME=engineroom-api
     volumes:
       - .:/app
       - /app/node_modules
     depends_on:
       - mongo
       - redis
+      - alloy
 
   # ─── Worker (Containerized) ───────────────────────────────────────
   notification-worker:
@@ -62,6 +65,21 @@ services:
       - loki-data:/loki
     restart: unless-stopped
 
+  # ─── Observability: Metrics Storage (Prometheus) ──────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: engineroom-prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
   # ─── Observability: Telemetry Collector (Grafana Alloy) ───────────
   alloy:
     image: grafana/alloy:latest
@@ -73,6 +91,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       - loki
+      - prometheus
     restart: unless-stopped
 
   # ─── Observability: Visualization UI (Grafana) ───────────────────
@@ -90,6 +109,7 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on:
       - loki
+      - prometheus
     restart: unless-stopped
 
 volumes:
@@ -97,5 +117,7 @@ volumes:
     name: engineroom-mongo-data
   loki-data:
     name: engineroom-loki-data
+  prometheus-data:
+    name: engineroom-prometheus-data
   grafana-data:
     name: engineroom-grafana-data

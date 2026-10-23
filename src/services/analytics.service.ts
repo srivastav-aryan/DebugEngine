@@ -28,6 +28,11 @@ export async function getOrderSummaryByCategory(): Promise<
   const cache = getRedisClient();
 
   const data: string | null = await cache.get('analytics:category-summary');
+for (let i = 0; i < 500000000; i++) {
+      // Heavy math or synchronous JSON.parse of a 50MB file
+    }
+
+
 
   if (data) {
     logger.info({ source: 'cache' }, 'retunred data from cache');
@@ -83,7 +88,9 @@ export async function getOrderSummaryByCategory(): Promise<
     { completeTime: performance.now() - t0 },
     'The aggregation pipeline is done'
   );
-  return results;
+
+
+   return results;
 }
 
 /**
