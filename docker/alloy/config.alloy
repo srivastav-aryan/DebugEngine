@@ -1,0 +1,50 @@
+// 1. Discover all running Docker containers via the Docker daemon socket
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// 2. Relabel container metadata and filter to only application containers
+//
+// In production, infrastructure services (databases, caches, observability tools)
+// are typically managed services with their own monitoring. We only collect logs
+// from our own application containers — the API and the background worker.
+discovery.relabel "docker_logs" {
+  targets = discovery.docker.containers.targets
+
+  // Strip the leading "/" from Docker container names (e.g. "/engineroom-api" → "engineroom-api")
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "service"
+  }
+
+  // DROP everything except our application containers.
+  // action = "keep" means: only keep targets whose "container" label matches this regex.
+  // Everything else (mongo, redis, loki, grafana, alloy) is silently discarded.
+  rule {
+    source_labels = ["container"]
+    regex         = "engineroom-api|engineroom-worker"
+    action        = "keep"
+  }
+}
+
+// 3. Tail and stream stdout/stderr logs from the filtered containers (API + Worker only)
+loki.source.docker "default" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.docker_logs.output
+  labels     = { environment = "local" }
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+// 4. Ship logs in batches to Loki
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
