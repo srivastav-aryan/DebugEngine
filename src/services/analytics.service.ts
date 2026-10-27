@@ -1,6 +1,9 @@
 import { getRedisClient } from '../config/redis';
 import { Order } from '../models/order.model';
 import logger from '../utils/logger';
+import { trace } from '@opentelemetry/api';
+
+const tracer = trace.getTracer('analytics-service');
 
 /**
  * Aggregates order revenue by product category using a multi-stage pipeline.
@@ -21,76 +24,71 @@ export async function getOrderSummaryByCategory(): Promise<
     itemsSold: number;
   }>
 > {
-  // NOTE: expensive aggregation - no indexes optimized for this pipeline, will cause DB strain at volume
-  const t0 = performance.now();
-  logger.info({ startTime: t0 }, 'Category summary pipeline started');
+  return tracer.startActiveSpan('analytics.getOrderSummaryByCategory', async (span) => {
+    try {
+      logger.info('Category summary pipeline started');
 
-  const cache = getRedisClient();
+      const cache = getRedisClient();
 
-  const data: string | null = await cache.get('analytics:category-summary');
-for (let i = 0; i < 500000000; i++) {
-      // Heavy math or synchronous JSON.parse of a 50MB file
-    }
+      const data: string | null = await cache.get('analytics:category-summary');
 
+      if (data) {
+        logger.info({ source: 'cache' }, 'returned data from cache');
+        return JSON.parse(data);
+      }
 
-
-  if (data) {
-    logger.info({ source: 'cache' }, 'retunred data from cache');
-    return JSON.parse(data);
-  }
-
-  const results = await Order.aggregate([
-    // Unwind lineItems so each becomes its own document
-    { $unwind: '$lineItems' },
-    // Lookup the product for each lineItem to get its category
-    {
-      $lookup: {
-        from: 'products',
-        localField: 'lineItems.productId',
-        foreignField: '_id',
-        as: 'product',
-      },
-    },
-    // Unwind the product array (lookup returns array)
-    { $unwind: '$product' },
-    // Group by category and accumulate metrics
-    {
-      $group: {
-        _id: '$product.category',
-        totalRevenue: {
-          $sum: {
-            $multiply: ['$lineItems.quantity', '$lineItems.priceAtOrder'],
+      const results = await Order.aggregate([
+        // Unwind lineItems so each becomes its own document
+        { $unwind: '$lineItems' },
+        // Lookup the product for each lineItem to get its category
+        {
+          $lookup: {
+            from: 'products',
+            localField: 'lineItems.productId',
+            foreignField: '_id',
+            as: 'product',
           },
         },
-        orderCount: { $sum: 1 },
-        itemsSold: { $sum: '$lineItems.quantity' },
-      },
-    },
-    // Sort by total revenue descending
-    { $sort: { totalRevenue: -1 } },
-    // Rename _id to category for cleaner output
-    {
-      $project: {
-        _id: 0,
-        category: '$_id',
-        totalRevenue: 1,
-        orderCount: 1,
-        itemsSold: 1,
-      },
-    },
-  ]);
+        // Unwind the product array (lookup returns array)
+        { $unwind: '$product' },
+        // Group by category and accumulate metrics
+        {
+          $group: {
+            _id: '$product.category',
+            totalRevenue: {
+              $sum: {
+                $multiply: ['$lineItems.quantity', '$lineItems.priceAtOrder'],
+              },
+            },
+            orderCount: { $sum: 1 },
+            itemsSold: { $sum: '$lineItems.quantity' },
+          },
+        },
+        // Sort by total revenue descending
+        { $sort: { totalRevenue: -1 } },
+        // Rename _id to category for cleaner output
+        {
+          $project: {
+            _id: 0,
+            category: '$_id',
+            totalRevenue: 1,
+            orderCount: 1,
+            itemsSold: 1,
+          },
+        },
+      ]);
 
-  await cache.set('analytics:category-summary', JSON.stringify(results), {
-    EX: 40,
+      await cache.set('analytics:category-summary', JSON.stringify(results), { EX: 40 });
+      logger.info({ source: 'db' }, 'data stored in cache');
+      logger.info('The aggregation pipeline is done');
+      return results;
+    } catch (err) {
+      span.recordException(err as Error);
+      throw err;
+    } finally {
+      span.end();
+    }
   });
-
-  logger.info(
-    { completeTime: performance.now() - t0 },
-    'The aggregation pipeline is done'
-  );
-
-
-   return results;
 }
 
 /**

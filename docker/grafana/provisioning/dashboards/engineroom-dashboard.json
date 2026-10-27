@@ -17,15 +17,15 @@
       "type": "row"
     },
     {
-      "title": "API Request Rate (PromQL: http_server_request_duration_seconds_count)",
+      "title": "API Request Rate (PromQL: req/s)",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 8, "x": 0, "y": 1 },
       "id": 10,
       "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(http_server_request_duration_seconds_count[1m]))",
-          "legendFormat": "OTel Request Rate (req/s)"
+          "expr": "sum(rate(http_server_request_duration_seconds_count[1m])) or vector(0)",
+          "legendFormat": "Total API Traffic"
         }
       ],
       "fieldConfig": {
@@ -41,15 +41,15 @@
       }
     },
     {
-      "title": "Node.js Heap Memory Used (PromQL)",
+      "title": "Node.js Total Heap Used (PromQL)",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 8, "x": 8, "y": 1 },
       "id": 11,
       "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "targets": [
         {
-          "expr": "v8js_memory_heap_used_bytes",
-          "legendFormat": "Heap Used"
+          "expr": "sum(v8js_memory_heap_used_bytes)",
+          "legendFormat": "Total Heap Used"
         }
       ],
       "fieldConfig": {
@@ -106,7 +106,7 @@
       "datasource": { "type": "loki", "uid": "Loki" },
       "targets": [
         {
-          "expr": "sum(count_over_time({container=\"engineroom-api\"} | json | responseTime > 1000 [5m]))",
+          "expr": "sum(count_over_time({service_name=\"engineroom-api\"} | json | responseTime > 1000 or attributes_responseTime > 1000 [5m])) or sum(count_over_time({container=\"engineroom-api\"} | json | responseTime > 1000 [5m])) or vector(0)",
           "legendFormat": "Slow Requests (>1s)"
         }
       ],
@@ -132,7 +132,7 @@
       "datasource": { "type": "loki", "uid": "Loki" },
       "targets": [
         {
-          "expr": "{environment=\"local\"} | json | level >= 40"
+          "expr": "{service_name=~\"engineroom-.*\"} | json | level >= 40 or severity =~ \"(?i)warn|error|fatal\""
         }
       ],
       "options": {
@@ -156,5 +156,5 @@
   "timezone": "browser",
   "title": "EngineRoom Overview",
   "uid": "engineroom-overview",
-  "version": 2
+  "version": 3
 }

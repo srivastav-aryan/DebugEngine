@@ -1,7 +1,10 @@
 import { Job, Worker } from 'bullmq';
+import { propagation, ROOT_CONTEXT, trace } from '@opentelemetry/api';
 import { EMAIL_QUEUE_NAME, emailJobQueueData } from '../queues/emailNoti.queue';
 import { sendOrderConfirmation } from '../services/notification.service';
 import logger from '../utils/logger';
+
+const tracer = trace.getTracer('email-notification-worker');
 
 const redisUrl = new URL(
   process.env.REDIS_URL || process.env.REDIS_URI || 'redis://localhost:6379'
@@ -13,21 +16,27 @@ const startWorker = async (): Promise<void> => {
   const worker = new Worker<emailJobQueueData>(
     EMAIL_QUEUE_NAME,
     async (job: Job<emailJobQueueData>) => {
-      const { correlationId, orderId, userId } = job.data;
+      const { correlationId, orderId, userId, traceHeaders } = job.data;
+      const parentContext = propagation.extract(ROOT_CONTEXT, traceHeaders || {});
 
-      await requestContext.run({ correlationId }, async () => {
-        const jobLogger = logger.child({
-          jobId: job.id,
-          service: 'email-notification-worker',
-        });
+      await tracer.startActiveSpan('process emailQueue job', {}, parentContext, async (span) => {
+        try {
+          await requestContext.run({ correlationId }, async () => {
+            const jobLogger = logger.child({
+              jobId: job.id,
+              service: 'email-notification-worker',
+            });
 
-        jobLogger.info({ orderId, userId }, 'Worker picked up order notification job');
-
-        const startTime = performance.now();
-        await sendOrderConfirmation(orderId, userId);
-        const durationMs = Math.round(performance.now() - startTime);
-
-        jobLogger.info({ durationMs, orderId }, 'Order confirmation sent successfully');
+            jobLogger.info({ orderId, userId }, 'Worker picked up order notification job');
+            await sendOrderConfirmation(orderId, userId);
+            jobLogger.info({ orderId }, 'Order confirmation sent successfully');
+          });
+        } catch (error) {
+          span.recordException(error as Error);
+          throw error;
+        } finally {
+          span.end();
+        }
       });
     },
     {

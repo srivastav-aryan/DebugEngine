@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { propagation, context } from '@opentelemetry/api';
 import { Order } from '../models/order.model';
 import { Product } from '../models/product.model';
 import { reserveStock } from '../services/inventory.service';
@@ -136,12 +137,16 @@ export async function processOrder(
   }
 
   // Step 2: send order confirmation in background via BullMQ (non-blocking)
+  const traceHeaders: Record<string, string> = {};
+  propagation.inject(context.active(), traceHeaders);
+
   await emailQueue.add(
     'send-order-confirmation',
     {
       orderId: (order._id as mongoose.Types.ObjectId).toString(),
       userId: order.userId.toString(),
       correlationId: getCorrelationId() || 'unknown',
+      traceHeaders,
     },
     {
       jobId: `order-confirmation-${order._id}`,

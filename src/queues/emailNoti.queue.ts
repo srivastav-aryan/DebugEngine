@@ -7,6 +7,7 @@ export interface emailJobQueueData {
   orderId: string;
   userId: string;
   correlationId: string;
+  traceHeaders?: Record<string, string>;
 }
 
 const redisUrl = new URL(

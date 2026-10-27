@@ -21,13 +21,18 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000
       - MONGODB_URI=mongodb://mongo:27017/engineroom
       - REDIS_URL=redis://redis:6379
       - REDIS_URI=redis://redis:6379
       - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://alloy:4318/v1/metrics
+      - OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://alloy:4318/v1/logs
+      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - SERVICE_NAME=engineroom-api
+    labels:
+      environment: ${NODE_ENV:-production}
     volumes:
       - .:/app
       - /app/node_modules
@@ -42,10 +47,17 @@ services:
     container_name: engineroom-worker
     command: npm run worker
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=${NODE_ENV:-production}
       - MONGODB_URI=mongodb://mongo:27017/engineroom
       - REDIS_URL=redis://redis:6379
       - REDIS_URI=redis://redis:6379
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://alloy:4318/v1/metrics
+      - OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://alloy:4318/v1/logs
+      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - SERVICE_NAME=engineroom-worker
+    labels:
+      environment: ${NODE_ENV:-production}
     volumes:
       - .:/app
       - /app/node_modules
@@ -80,6 +92,18 @@ services:
       - prometheus-data:/prometheus
     restart: unless-stopped
 
+  # ─── Observability: Distributed Traces (Tempo) ───────────────────
+  tempo:
+    image: grafana/tempo:latest
+    container_name: engineroom-tempo
+    command: [ "-config.file=/etc/tempo/tempo.yaml" ]
+    volumes:
+      - ./docker/tempo/tempo.yaml:/etc/tempo/tempo.yaml
+      - tempo-data:/var/tempo
+    ports:
+      - "3200:3200"
+    restart: unless-stopped
+
   # ─── Observability: Telemetry Collector (Grafana Alloy) ───────────
   alloy:
     image: grafana/alloy:latest
@@ -88,10 +112,10 @@ services:
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     volumes:
       - ./docker/alloy/config.alloy:/etc/alloy/config.alloy
-      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       - loki
       - prometheus
+      - tempo
     restart: unless-stopped
 
   # ─── Observability: Visualization UI (Grafana) ───────────────────
@@ -110,6 +134,7 @@ services:
     depends_on:
       - loki
       - prometheus
+      - tempo
     restart: unless-stopped
 
 volumes:
@@ -119,5 +144,7 @@ volumes:
     name: engineroom-loki-data
   prometheus-data:
     name: engineroom-prometheus-data
+  tempo-data:
+    name: engineroom-tempo-data
   grafana-data:
     name: engineroom-grafana-data
