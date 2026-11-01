@@ -12,7 +12,7 @@ datasources:
     access: proxy
     url: http://loki:3100
     isDefault: false
-    editable: true
+    editable: false
     jsonData:
       maxLines: 1000
 
@@ -22,12 +22,34 @@ datasources:
     access: proxy
     url: http://prometheus:9090
     isDefault: true
-    editable: true
+    editable: false
 
   - name: Tempo
     type: tempo
-    uid: tempo
+    uid: Tempo        # PascalCase — matches Loki/Prometheus for consistency
     access: proxy
     url: http://tempo:3200
     isDefault: false
-    editable: true
+    editable: false
+    jsonData:
+      # ── Trace → Logs correlation ───────────────────────────────────────
+      # Clicking a span in Tempo will auto-jump to matching logs in Loki.
+      tracesToLogsV2:
+        datasourceUid: Loki
+        spanStartTimeShift: "-1m"
+        spanEndTimeShift: "1m"
+        filterByTraceID: true
+        filterBySpanID: false
+        customQuery: false
+      # ── Trace → Metrics correlation ────────────────────────────────────
+      tracesToMetrics:
+        datasourceUid: Prometheus
+      # ── Service map (requires metrics generator — optional) ────────────
+      serviceMap:
+        datasourceUid: Prometheus
+      # ── Node graph (visualizes trace span tree as a graph) ─────────────
+      nodeGraph:
+        enabled: true
+      # ── Loki log search from Tempo explore sidebar ─────────────────────
+      lokiSearch:
+        datasourceUid: Loki

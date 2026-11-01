@@ -1,17 +1,19 @@
 services:
   mongo:
-    image: mongo:8
+    image: mongo:8.0
     container_name: engineroom-mongo
     ports:
       - "27017:27017"
     volumes:
       - mongo-data:/data/db
+    restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
     container_name: engineroom-redis
     ports:
       - "6379:6379"
+    restart: unless-stopped
 
   # ─── Express API (Containerized) ──────────────────────────────────
   api:
@@ -26,9 +28,7 @@ services:
       - MONGODB_URI=mongodb://mongo:27017/engineroom
       - REDIS_URL=redis://redis:6379
       - REDIS_URI=redis://redis:6379
-      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://alloy:4318/v1/metrics
-      - OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://alloy:4318/v1/logs
-      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4318/v1/traces
+      # Single base endpoint — SDK auto-appends /v1/traces, /v1/metrics, /v1/logs
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - SERVICE_NAME=engineroom-api
     labels:
@@ -51,9 +51,7 @@ services:
       - MONGODB_URI=mongodb://mongo:27017/engineroom
       - REDIS_URL=redis://redis:6379
       - REDIS_URI=redis://redis:6379
-      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://alloy:4318/v1/metrics
-      - OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://alloy:4318/v1/logs
-      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4318/v1/traces
+      # Single base endpoint — SDK auto-appends /v1/traces, /v1/metrics, /v1/logs
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - SERVICE_NAME=engineroom-worker
     labels:
@@ -64,22 +62,23 @@ services:
     depends_on:
       - mongo
       - redis
+      - alloy   # worker also ships telemetry — must wait for alloy
 
   # ─── Observability: Log Storage (Loki) ────────────────────────────
   loki:
-    image: grafana/loki:latest
+    image: grafana/loki:3.3.2
     container_name: engineroom-loki
     ports:
       - "3100:3100"
     command: -config.file=/etc/loki/loki-config.yaml
     volumes:
-      - ./docker/loki/loki-config.yaml:/etc/loki/loki-config.yaml
+      - ./docker/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki-data:/loki
     restart: unless-stopped
 
   # ─── Observability: Metrics Storage (Prometheus) ──────────────────
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.0.0
     container_name: engineroom-prometheus
     ports:
       - "9090:9090"
@@ -88,17 +87,17 @@ services:
       - --storage.tsdb.path=/prometheus
       - --web.enable-remote-write-receiver
     volumes:
-      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     restart: unless-stopped
 
   # ─── Observability: Distributed Traces (Tempo) ───────────────────
   tempo:
-    image: grafana/tempo:latest
+    image: grafana/tempo:2.7.1
     container_name: engineroom-tempo
-    command: [ "-config.file=/etc/tempo/tempo.yaml" ]
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
     volumes:
-      - ./docker/tempo/tempo.yaml:/etc/tempo/tempo.yaml
+      - ./docker/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo-data:/var/tempo
     ports:
       - "3200:3200"
@@ -106,12 +105,15 @@ services:
 
   # ─── Observability: Telemetry Collector (Grafana Alloy) ───────────
   alloy:
-    image: grafana/alloy:latest
+    image: grafana/alloy:v1.5.1
     container_name: engineroom-alloy
-    user: root
+    # No 'user: root' — alloy-data volume gives it the write access it needs
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     volumes:
-      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+    ports:
+      - "12345:12345" # Alloy UI — pipeline graph, component health, live debugging
     depends_on:
       - loki
       - prometheus
@@ -120,16 +122,16 @@ services:
 
   # ─── Observability: Visualization UI (Grafana) ───────────────────
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.4.0
     container_name: engineroom-grafana
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - ./docker/grafana/provisioning:/etc/grafana/provisioning
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     depends_on:
       - loki
@@ -148,3 +150,5 @@ volumes:
     name: engineroom-tempo-data
   grafana-data:
     name: engineroom-grafana-data
+  alloy-data:
+    name: engineroom-alloy-data

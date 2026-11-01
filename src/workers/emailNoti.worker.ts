@@ -1,5 +1,5 @@
 import { Job, Worker } from 'bullmq';
-import { propagation, ROOT_CONTEXT, trace } from '@opentelemetry/api';
+import { propagation, ROOT_CONTEXT, trace, SpanStatusCode } from '@opentelemetry/api';
 import { EMAIL_QUEUE_NAME, emailJobQueueData } from '../queues/emailNoti.queue';
 import { sendOrderConfirmation } from '../services/notification.service';
 import logger from '../utils/logger';
@@ -33,6 +33,14 @@ const startWorker = async (): Promise<void> => {
           });
         } catch (error) {
           span.recordException(error as Error);
+          span.setStatus({
+            code: SpanStatusCode.ERROR,
+            message: (error as Error).message,
+          });
+          logger.error(
+            { orderId, userId, err: error },
+            'Order notification job processing failed'
+          );
           throw error;
         } finally {
           span.end();

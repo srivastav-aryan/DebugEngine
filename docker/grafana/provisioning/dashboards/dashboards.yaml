@@ -5,8 +5,10 @@ providers:
     orgId: 1
     folder: 'EngineRoom'
     type: file
-    disableDeletion: false
-    updateIntervalSeconds: 10
-    allowUiUpdates: true
+    disableDeletion: true       # prevents accidental deletion from the Grafana UI
+    updateIntervalSeconds: 30   # re-reads dashboard JSON every 30s (picks up file changes)
+    allowUiUpdates: false       # edits made in the UI are NOT saved back to the JSON file,
+                                # so disabling this prevents a confusing "changes disappear" experience.
+                                # Edit the JSON file directly and Grafana will hot-reload it.
     options:
       path: /etc/grafana/provisioning/dashboards

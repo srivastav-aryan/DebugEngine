@@ -5,7 +5,7 @@ server:
   grpc_listen_port: 9096
 
 common:
-  instance_addr: 127.0.0.1
+  instance_addr: 0.0.0.0    # bind to all interfaces inside Docker (not 127.0.0.1)
   path_prefix: /loki
   storage:
     filesystem:
@@ -32,6 +32,12 @@ schema_config:
       index:
         prefix: index_
         period: 24h
+
+limits_config:
+  ingestion_rate_mb: 8          # max 8 MB/s ingestion (guards against log storms)
+  ingestion_burst_size_mb: 16
+  max_streams_per_user: 10000
+  retention_period: 24h         # auto-expire logs after 24h (keeps the dev volume small)
 
 pattern_ingester:
   enabled: true

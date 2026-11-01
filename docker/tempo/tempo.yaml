@@ -10,6 +10,16 @@ distributor:
         http:
           endpoint: "0.0.0.0:4318"
 
+ingester:
+  trace_idle_period: 10s      # flush a trace to storage after 10s of inactivity
+  max_block_bytes: 1_000_000  # 1 MB max block size before flushing
+  max_block_duration: 5m      # force-flush blocks older than 5 minutes
+
+compactor:
+  compaction:
+    block_retention: 1h       # keep only the last 1 hour of traces (dev setup)
+    # Raise this (e.g. 24h, 168h) when you need longer trace history
+
 storage:
   trace:
     backend: local

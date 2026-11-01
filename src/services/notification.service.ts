@@ -22,6 +22,23 @@ export async function sendOrderConfirmation(
     'Sending order confirmation (simulated latency)'
   );
   await new Promise<void>((resolve) => setTimeout(resolve, delay));
+
+  // Intentional failure trigger: test distributed error tracing and Loki error logs across worker
+  if (
+    userId.includes('fail') ||
+    userId.includes('error') ||
+    orderId.includes('fail') ||
+    process.env.SIMULATE_NOTIFICATION_FAILURE === 'true'
+  ) {
+    logger.error(
+      { orderId, userId, provider: 'SendGrid' },
+      'Third-party Notification Provider Error: 503 Service Unavailable (SendGrid/SMTP timeout)'
+    );
+    throw new Error(
+      `Third-party Notification Provider Error: 503 Service Unavailable for order ${orderId}`
+    );
+  }
+
   logger.info({ orderId }, 'Confirmation sent');
 }
 

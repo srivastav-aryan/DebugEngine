@@ -21,14 +21,17 @@ otelcol.exporter.otlp "to_tempo" {
   client {
     endpoint = "tempo:4317"
     tls {
-      insecure = true
+      insecure             = true
       insecure_skip_verify = true
     }
   }
 }
 
 // ─── OpenTelemetry Logging Pipeline ──────────────────────────────────
-// Converts OTLP logs and pushes them directly to Loki
+// Converts OTLP logs and pushes them to Loki.
+// The otelcol.exporter.loki component automatically promotes OTLP resource
+// attributes (e.g. service.name → service_name) as Loki stream labels,
+// which is what makes LogQL label selectors like {service_name="engineroom-api"} work.
 otelcol.exporter.loki "to_loki" {
   forward_to = [loki.write.local_loki.receiver]
 }
@@ -37,6 +40,11 @@ otelcol.exporter.loki "to_loki" {
 loki.write "local_loki" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"
+  }
+  // Attach a static env label to every log line so you can always filter
+  // by {env="local"} in LogQL, regardless of what the SDK sets.
+  external_labels = {
+    env = "local",
   }
 }
 

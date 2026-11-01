@@ -28,7 +28,8 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
 // POST /api/orders/:id/process — process an order through fulfillment pipeline
 router.post('/:id/process', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const order = await processOrder(req.params.id);
+    const shouldFail = req.query.fail === 'true' || req.headers['x-fail-notification'] === 'true';
+    const order = await processOrder(req.params.id, shouldFail);
     res.json({ data: order });
   } catch (error) {
     next(error);

@@ -1,8 +1,16 @@
 global:
-  scrape_interval: 5s
-  evaluation_interval: 5s
+  scrape_interval: 15s      # standard Prometheus default — no need to hammer at 5s
+  evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'prometheus'
+  # Self-monitoring of Prometheus internals
+  - job_name: prometheus
     static_configs:
       - targets: ['localhost:9090']
+
+  # Scrape Alloy's own metrics: pipeline health, queue depth, dropped spans, etc.
+  # Visible in Grafana under the 'alloy' job — useful to know if the collector
+  # itself is healthy and not dropping telemetry.
+  - job_name: alloy
+    static_configs:
+      - targets: ['alloy:12345']
