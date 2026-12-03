@@ -1,3 +1,4 @@
+import { log } from 'node:console';
 import { getRedisClient } from '../config/redis';
 import { Order } from '../models/order.model';
 import logger from '../utils/logger';
@@ -28,6 +29,7 @@ export async function getOrderSummaryByCategory(): Promise<
     try {
       logger.info('Category summary pipeline started');
 
+      console.log("random ass edit for seeing a change")
       const cache = getRedisClient();
 
       const data: string | null = await cache.get('analytics:category-summary');
